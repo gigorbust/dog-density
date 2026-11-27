@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { computeDisplay } from "@/lib/display";
+import { fetchReports, reportsEnabled, type PlaceReports } from "@/lib/reports";
+import { ReportControl } from "./ReportControl";
 import { formatMeters } from "@/lib/geo";
 import { placeSubtitle } from "@/lib/format";
 import { fetchPlace } from "@/lib/place-client";
@@ -22,6 +25,17 @@ export function PlaceDetail({
   const [missing, setMissing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [reports, setReports] = useState<PlaceReports | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchReports([slug]).then((r) => {
+      if (!cancelled) setReports(r[slug] ?? null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
 
   useEffect(() => {
     try {
@@ -94,16 +108,28 @@ export function PlaceDetail({
   }
 
   const parkCams = place.cams.filter((c) => c.role === "park_live" || c.role === "public_live");
-  const dogN = place.hasSnapshot ? String(place.uniqueDogs) : "–";
-  const kidN = place.hasSnapshot ? String(place.uniqueKids) : "–";
+  const display = computeDisplay({
+    camAt: place.capturedAt,
+    camDogs: place.uniqueDogs,
+    camKids: place.uniqueKids,
+    camHistory: place.camHistory,
+    reports,
+  });
+  const dogN = display.mode === "none" ? "–" : display.mode === "usually" ? `~${display.dogs}` : String(display.dogs);
+  const kidN = display.mode === "none" ? "–" : display.mode === "usually" ? `~${display.kids}` : String(display.kids);
+  const nCls = display.mode === "none" ? " empty-n" : display.mode === "usually" ? " usual-n" : "";
+  const kLabel = display.mode === "now" ? "now" : display.mode === "usually" ? "usually" : "";
 
   let freshness: string;
-  if (place.hasSnapshot) freshness = place.freshness;
-  else if (place.signal === "park_cam") freshness = "No count yet";
+  if (display.mode === "now") {
+    freshness = `${display.source === "cam" ? "Counted by cam" : "Reported by a visitor"} · ${display.age}`;
+  } else if (display.mode === "usually") {
+    freshness = `Usually at this hour on this weekday · from ${display.samples} past ${display.samples === 1 ? "count" : "counts"}`;
+  } else if (place.signal === "park_cam") freshness = "No count yet";
   else freshness = "No live data yet";
 
   let noData: string | null = null;
-  if (!place.hasSnapshot && place.signal !== "park_cam") {
+  if (display.mode === "none" && place.signal !== "park_cam") {
     if (place.signal === "nearby_cam" && place.nearestCamM != null) {
       noData = `No live data. Street cam ${formatMeters(place.nearestCamM)} away — not a park view.`;
     } else if (place.nearestCamM != null) {
@@ -111,6 +137,13 @@ export function PlaceDetail({
     } else {
       noData = "No live data yet.";
     }
+  }
+
+  function addOwnReport(r: { id: number; ts: number; dogs: number; kids: number }) {
+    setReports((prev) => ({
+      latest: { place_id: slug, dogs: r.dogs, kids: r.kids, ts: r.ts },
+      usual: prev?.usual ?? {},
+    }));
   }
 
   return (
@@ -144,17 +177,19 @@ export function PlaceDetail({
         <div className="meta">{placeSubtitle(place)}</div>
       </div>
 
-      <div className="hero-counts">
+      <div className={`hero-counts mode-${display.mode}`}>
         <div className="count dogs">
-          <div className={`n${place.hasSnapshot ? "" : " empty-n"}`}>{dogN}</div>
-          <div className="k">{place.stale && place.hasSnapshot ? "Dogs, last check" : "Dogs, past hour"}</div>
+          <div className={`n${nCls}`}>{dogN}</div>
+          <div className="k">Dogs{kLabel ? `, ${kLabel}` : ""}</div>
         </div>
         <div className="count kids">
-          <div className={`n${place.hasSnapshot ? "" : " empty-n"}`}>{kidN}</div>
-          <div className="k">{place.stale && place.hasSnapshot ? "Kids, last check" : "Kids, past hour"}</div>
+          <div className={`n${nCls}`}>{kidN}</div>
+          <div className="k">Kids{kLabel ? `, ${kLabel}` : ""}</div>
         </div>
       </div>
-      <div className="meta">{freshness}</div>
+      <div className="meta" data-testid="freshness">{freshness}</div>
+
+      {reportsEnabled ? <ReportControl placeId={place.slug} onSent={addOwnReport} /> : null}
 
       {noData ? <div className="empty" style={{ marginTop: 16 }}>{noData}</div> : null}
 

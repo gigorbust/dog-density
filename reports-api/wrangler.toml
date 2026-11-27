@@ -1,0 +1,15 @@
+# Dog Density check-ins API: Cloudflare Workers free plan + D1 free tier.
+# One-time setup (after `npx wrangler login --device`): ./setup.sh
+name = "dog-density-reports"
+main = "src/index.ts"
+compatibility_date = "2026-07-01"
+workers_dev = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dog-density-reports"
+database_id = "00000000-0000-0000-0000-000000000000" # replaced by setup.sh
+migrations_dir = "migrations"
+
+[vars]
+ALLOWED_ORIGINS = "https://gigorbust.github.io,https://kgauto.repair,http://localhost:3000,http://127.0.0.1:3000"

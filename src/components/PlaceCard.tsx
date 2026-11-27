@@ -1,42 +1,32 @@
 import Link from "next/link";
 import { formatDistance } from "@/lib/geo";
+import { shortAge, type Display } from "@/lib/display";
 import type { PlaceView } from "@/lib/types";
 
-function pair(now: number | null, hour: number | null, fresh: boolean, hasSnapshot: boolean): { text: string; empty: boolean } {
-  if (!hasSnapshot) return { text: "–", empty: true };
-  if (fresh) return { text: `${now ?? 0}/${hour ?? 0}`, empty: false };
-  return { text: `–/${hour ?? 0}`, empty: false };
-}
-
-function freshMark(place: PlaceView): string {
-  if (!place.hasSnapshot) return "–";
-  const f = place.freshness;
-  if (f === "just now") return "now";
-  const min = f.match(/updated (\d+) min ago/);
-  if (min) return `${min[1]}m`;
-  const hr = f.match(/last check ([\d.]+)h ago/);
-  if (hr) return `${hr[1]}h`;
-  const day = f.match(/last check (\d+)d ago/);
-  if (day) return `${day[1]}d`;
-  return f;
+function cell(d: Display, key: "dogs" | "kids"): { text: string; cls: string } {
+  if (d.mode === "none") return { text: "–", cls: " empty-n" };
+  if (d.mode === "usually") return { text: `~${d[key]}`, cls: " usual-n" };
+  return { text: String(d[key]), cls: "" };
 }
 
 export function PlaceCard({
   place,
+  display,
   useMiles,
   profileId,
 }: {
   place: PlaceView;
+  display: Display;
   useMiles: boolean;
   profileId: string;
 }) {
-  const fresh = place.hasSnapshot && !place.stale;
-  const dogs = pair(place.dogsNow, place.uniqueDogs, fresh, place.hasSnapshot);
-  const kids = pair(place.kidsNow, place.uniqueKids, fresh, place.hasSnapshot);
+  const dogs = cell(display, "dogs");
+  const kids = cell(display, "kids");
   const hasParkCam = place.signal === "park_cam";
+  const mark = display.mode === "now" ? shortAge(display) : display.mode === "usually" ? "usually" : "";
 
   return (
-    <Link href={`/p/${place.slug}?profile=${encodeURIComponent(profileId)}`} className="row">
+    <Link href={`/p/${place.slug}?profile=${encodeURIComponent(profileId)}`} className="row" prefetch={false}>
       <div className="row-main">
         <div className="row-title">
           <h2 className="place-name">{place.name}</h2>
@@ -53,15 +43,15 @@ export function PlaceCard({
           {place.distanceKm != null ? formatDistance(place.distanceKm, useMiles) : ""}
         </div>
       </div>
-      <div className={`row-num dogs${dogs.empty ? " empty-n" : ""}`}>
+      <div className={`row-num dogs${dogs.cls}`}>
         <span className="n">{dogs.text}</span>
         <span className="k">dogs</span>
       </div>
-      <div className={`row-num kids${kids.empty ? " empty-n" : ""}`}>
+      <div className={`row-num kids${kids.cls}`}>
         <span className="n">{kids.text}</span>
         <span className="k">kids</span>
       </div>
-      <div className="fresh-mark">{freshMark(place)}</div>
+      <div className={`fresh-mark${display.mode === "usually" ? " usual-mark" : ""}`}>{mark || "–"}</div>
     </Link>
   );
 }

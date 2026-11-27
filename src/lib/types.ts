@@ -63,6 +63,7 @@ export type Catalog = {
   places: Place[];
   cams: Record<string, Cam[]>;
   snapshots: Record<string, Snapshot>;
+  history?: Record<string, Record<string, { dogs: number; kids: number; n: number }>>;
 };
 
 export type SourceBadge = "live cam" | "nearby cam" | "no live data";
@@ -80,6 +81,8 @@ export type PlaceView = Place & {
   confidence: Snapshot["confidence"] | "none";
   score: number | null;
   sourceBadge: SourceBadge;
+  /** Cam history by "<UTC weekday>-<UTC hour>": sums + sample count. */
+  camHistory: Record<string, { dogs: number; kids: number; n: number }>;
 };
 
 export type PlaceDetail = PlaceView & {

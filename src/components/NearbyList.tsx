@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { sortByDisplay } from "@/lib/catalog";
+import { computeDisplay, type Display } from "@/lib/display";
+import { fetchReports, type PlaceReports } from "@/lib/reports";
 import { fetchNearby, type NearbyResponse } from "@/lib/place-client";
 import { DEFAULT_PROFILE_ID, PROFILE_STORAGE_KEY, PROFILES } from "@/lib/profiles";
 import { PlaceCard } from "./PlaceCard";
@@ -27,6 +30,7 @@ export function NearbyList() {
   const [data, setData] = useState<NearbyResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reports, setReports] = useState<Record<string, PlaceReports>>({});
 
   useEffect(() => {
     try {
@@ -50,6 +54,7 @@ export function NearbyList() {
         cityId: next.cityId,
       });
       setData(res);
+      void fetchReports(res.places.map((p) => p.slug)).then(setReports);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load places");
     } finally {
@@ -92,7 +97,22 @@ export function NearbyList() {
   }
 
   const useMiles = data?.origin.useMiles ?? true;
-  const places = data?.places ?? [];
+  const { places, displays } = useMemo(() => {
+    const base = data?.places ?? [];
+    const now = Date.now();
+    const d: Record<string, Display> = {};
+    for (const p of base) {
+      d[p.slug] = computeDisplay({
+        camAt: p.capturedAt,
+        camDogs: p.uniqueDogs,
+        camKids: p.uniqueKids,
+        camHistory: p.camHistory,
+        reports: reports[p.slug],
+        now,
+      });
+    }
+    return { places: sortByDisplay(base, d, profileId), displays: d };
+  }, [data, reports, profileId]);
 
   return (
     <div>
@@ -144,7 +164,7 @@ export function NearbyList() {
       ) : null}
       <div className="list">
         {places.map((place) => (
-          <PlaceCard key={place.slug} place={place} useMiles={useMiles} profileId={profileId} />
+          <PlaceCard key={place.slug} place={place} display={displays[place.slug]} useMiles={useMiles} profileId={profileId} />
         ))}
       </div>
     </div>

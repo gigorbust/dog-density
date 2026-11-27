@@ -29,6 +29,7 @@ def main() -> None:
     places = catalog["places"]
     cams = catalog.get("cams") or {}
     snapshots = catalog.get("snapshots") or {}
+    history = catalog.get("history") or {}
 
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -56,6 +57,7 @@ def main() -> None:
                     "key": key,
                     "places": group,
                     "snapshots": {s: snapshots[s] for s in slugs if s in snapshots},
+                    "history": {s: history[s] for s in slugs if s in history},
                 },
                 ensure_ascii=False,
                 separators=(",", ":"),
@@ -74,6 +76,7 @@ def main() -> None:
                     "place": place,
                     "cams": cams.get(slug) or [],
                     "snapshot": snapshots.get(slug),
+                    "history": history.get(slug) or {},
                 },
                 ensure_ascii=False,
                 separators=(",", ":"),

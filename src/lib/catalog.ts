@@ -3,6 +3,7 @@ import { freshnessLabel, isStale, shareCopy } from "./format";
 import { haversineKm, isInUsBox } from "./geo";
 import { getProfile, type Profile } from "./profiles";
 import { scoreCounts } from "./score";
+import type { Display } from "./display";
 import type {
   Cam,
   Place,
@@ -26,12 +27,14 @@ type TileFile = {
   key: string;
   places: Place[];
   snapshots: Record<string, Snapshot>;
+  history?: Record<string, PlaceView["camHistory"]>;
 };
 
 type DetailFile = {
   place: Place;
   cams: Cam[];
   snapshot?: Snapshot | null;
+  history?: PlaceView["camHistory"];
 };
 
 const tileCache = new Map<string, Promise<TileFile>>();
@@ -113,6 +116,7 @@ export function toView(
   profile: Profile,
   origin: { lat: number; lon: number } | null,
   now = Date.now(),
+  camHistory: PlaceView["camHistory"] = {},
 ): PlaceView {
   const hasSnapshot = Boolean(snapshot);
   const stale = !snapshot || isStale(snapshot.capturedAt, now);
@@ -134,7 +138,30 @@ export function toView(
     confidence: snapshot?.confidence ?? "none",
     score,
     sourceBadge: sourceBadge(place),
+    camHistory,
   };
+}
+
+/** Re-rank once live/usual displays are known: "now" first, then "usually", then the rest. */
+export function sortByDisplay(views: PlaceView[], displays: Record<string, Display>, profileId: string): PlaceView[] {
+  const profile = getProfile(profileId);
+  const tier = (d: Display | undefined) => (d?.mode === "now" ? 0 : d?.mode === "usually" ? 1 : 2);
+  const score = (d: Display | undefined) =>
+    d && d.mode !== "none" ? scoreCounts(d.dogs, d.kids, profile) : 0;
+  return [...views].sort((a, b) => {
+    const da = displays[a.slug];
+    const db = displays[b.slug];
+    const t = tier(da) - tier(db);
+    if (t !== 0) return t;
+    const s = score(db) - score(da);
+    if (s !== 0) return s;
+    const sig = signalRank(a.signal) - signalRank(b.signal);
+    if (sig !== 0) return sig;
+    const ad = a.distanceKm ?? 1e9;
+    const bd = b.distanceKm ?? 1e9;
+    if (ad !== bd) return ad - bd;
+    return a.name.localeCompare(b.name);
+  });
 }
 
 function signalRank(signal: Place["signal"]): number {
@@ -160,9 +187,15 @@ export function sortPlaces(views: PlaceView[]): PlaceView[] {
   });
 }
 
-function toDetail(place: Place, snapshot: Snapshot | undefined, cams: Cam[], profileId: string): PlaceDetail {
+function toDetail(
+  place: Place,
+  snapshot: Snapshot | undefined,
+  cams: Cam[],
+  profileId: string,
+  camHistory: PlaceView["camHistory"] = {},
+): PlaceDetail {
   const profile = getProfile(profileId);
-  const view = toView(place, snapshot, profile, null);
+  const view = toView(place, snapshot, profile, null, Date.now(), camHistory);
   const share = shareCopy({
     name: place.name,
     uniqueDogs: view.uniqueDogs,
@@ -221,7 +254,7 @@ export async function queryNearby(opts: {
       seen.add(place.slug);
       if (place.kind === "public_cam") continue;
       const snap = tile.snapshots[place.slug];
-      const view = toView(place, snap, profile, origin, now);
+      const view = toView(place, snap, profile, origin, now, tile.history?.[place.slug] ?? {});
       if ((view.distanceKm ?? 1e9) <= opts.radiusKm) nearby.push(view);
     }
   }
@@ -247,7 +280,7 @@ export async function fetchPlaceDetail(slug: string, profileId: string): Promise
   const detailRes = await fetch(withBase(`/data/details/${encodeURIComponent(slug)}.json`));
   if (detailRes.ok) {
     const data = (await detailRes.json()) as DetailFile;
-    return toDetail(data.place, data.snapshot ?? undefined, data.cams ?? [], profileId);
+    return toDetail(data.place, data.snapshot ?? undefined, data.cams ?? [], profileId, data.history ?? {});
   }
 
   const key = await tileForSlug(slug);
@@ -255,7 +288,7 @@ export async function fetchPlaceDetail(slug: string, profileId: string): Promise
   const tile = await loadTile(key);
   const place = tile.places.find((p) => p.slug === slug);
   if (!place) return null;
-  return toDetail(place, tile.snapshots[slug], [], profileId);
+  return toDetail(place, tile.snapshots[slug], [], profileId, tile.history?.[slug] ?? {});
 }
 
 export function placeTileKey(lat: number, lon: number, tileDeg = 1): string {

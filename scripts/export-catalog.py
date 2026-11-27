@@ -231,6 +231,10 @@ def main() -> None:
     snapshots_by_cam: dict[str, dict] = {}
 
     runs = list(con.execute("SELECT * FROM runs ORDER BY id"))
+    # Hour-of-week history per cam for the app's "usually" estimate. Bucket is
+    # "<UTC weekday 0=Sun>-<UTC hour>", matching the reports API. Sums + n; the
+    # client divides. Only real counted runs go in; nothing is filled in.
+    history_by_cam: dict[str, dict[str, dict]] = {}
     for run in runs:
         cam_slug = cam_id_to_slug.get(int(run["cam_id"]))
         if not cam_slug:
@@ -271,6 +275,12 @@ def main() -> None:
         kids_now = int(last["kids_visible_now"] or 0) if last else 0
         captured_at = last["captured_at"] if last else run["ended_at"] or run["started_at"]
         conf, note = confidence(run["window_seconds"], len(frames), unique_dogs + unique_kids)
+        started = datetime.fromisoformat(run["started_at"].replace("Z", "+00:00"))
+        bucket = f"{(started.weekday() + 1) % 7}-{started.hour}"
+        hb = history_by_cam.setdefault(cam_slug, {}).setdefault(bucket, {"dogs": 0, "kids": 0, "n": 0})
+        hb["dogs"] += unique_dogs
+        hb["kids"] += unique_kids
+        hb["n"] += 1
         snapshots_by_cam[cam_slug] = {
             "uniqueDogs": unique_dogs,
             "uniqueKids": unique_kids,
@@ -294,6 +304,7 @@ def main() -> None:
     out_places = []
     out_cams: dict[str, list] = {}
     out_snaps: dict[str, dict] = {}
+    out_history: dict[str, dict] = {}
 
     for p in places:
         pid = int(p["id"])
@@ -331,6 +342,15 @@ def main() -> None:
             # Prefer park cams first, then nearer.
             attached.sort(key=lambda c: (0 if c["role"] == "park_live" else 1, c["distanceM"] or 9e9))
             out_cams[slug] = attached
+            # A park's own live cam: its latest count and its history belong to the park.
+            for c in park_cams:
+                snap = snapshots_by_cam.get(c["slug"])
+                if snap and (slug not in out_snaps or snap["capturedAt"] > out_snaps[slug]["capturedAt"]):
+                    out_snaps[slug] = snap
+                for b, v in (history_by_cam.get(c["slug"]) or {}).items():
+                    hb = out_history.setdefault(slug, {}).setdefault(b, {"dogs": 0, "kids": 0, "n": 0})
+                    for k in ("dogs", "kids", "n"):
+                        hb[k] += v[k]
 
     # Test / counted public cams, so ranking and share cards can be verified
     # with real snapshots (they are not dog parks).
@@ -355,6 +375,8 @@ def main() -> None:
         snap = snapshots_by_cam.get(tp["cam_slug"])
         if snap:
             out_snaps[tp["slug"]] = snap
+        if tp["cam_slug"] in history_by_cam:
+            out_history[tp["slug"]] = history_by_cam[tp["cam_slug"]]
 
     catalog = {
         "exportedAt": utc_now(),
@@ -374,6 +396,7 @@ def main() -> None:
         "places": out_places,
         "cams": out_cams,
         "snapshots": out_snaps,
+        "history": out_history,
     }
 
     OUT.parent.mkdir(parents=True, exist_ok=True)

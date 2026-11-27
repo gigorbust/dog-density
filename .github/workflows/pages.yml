@@ -28,6 +28,8 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: /dog-density
           NEXT_PUBLIC_SITE_URL: https://gigorbust.github.io
+          # Check-ins API (Cloudflare Worker + D1). Empty = "Report what you see" hidden.
+          NEXT_PUBLIC_REPORTS_API: ${{ vars.REPORTS_API }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

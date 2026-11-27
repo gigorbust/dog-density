@@ -393,3 +393,30 @@ h2 { font-size: 1.15rem; margin: 0 0 10px; font-weight: 560; }
   min-width: 2rem;
   text-align: right;
 }
+
+/* "usually" estimates: visibly not live */
+.usual-n .n, .n.usual-n { font-style: italic; opacity: 0.6; }
+.usual-mark { font-style: italic; }
+.hero-counts.mode-usually .count { background: transparent; border: 1px dashed var(--line-strong); }
+
+/* Report what you see (secondary, small) */
+.report { margin-top: 12px; }
+.report-open {
+  background: none; border: 0; padding: 4px 0; cursor: pointer;
+  color: var(--ink-dim); font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px;
+}
+.report-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: 0.9rem; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-soft); }
+.stepper-label { min-width: 2.4rem; color: var(--ink-dim); }
+.stepper button {
+  width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong);
+  background: var(--bg-2); cursor: pointer; line-height: 1;
+}
+.stepper-n { min-width: 1.6rem; text-align: center; font-variant-numeric: tabular-nums; }
+.report-actions { display: inline-flex; gap: 8px; }
+.report-send, .report-cancel {
+  border-radius: 999px; padding: 5px 14px; cursor: pointer; font-size: 0.85rem;
+  border: 1px solid var(--line-strong); background: var(--bg-3);
+}
+.report-cancel { background: none; color: var(--ink-dim); }
+.report-msg { color: var(--ink-dim); font-size: 0.82rem; margin-top: 6px; }
