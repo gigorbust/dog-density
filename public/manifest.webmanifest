@@ -1,0 +1,16 @@
+{
+  "name": "Dog Density",
+  "short_name": "Dog Density",
+  "description": "See how many dogs and kids are at a park, ranked for what you want.",
+  "start_url": "/dog-density/",
+  "scope": "/dog-density/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#12100c",
+  "theme_color": "#12100c",
+  "icons": [
+    { "src": "/dog-density/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/dog-density/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/dog-density/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
