@@ -236,6 +236,10 @@ def main() -> None:
     # client divides. Only real counted runs go in; nothing is filled in.
     history_by_cam: dict[str, dict[str, dict]] = {}
     for run in runs:
+        # Incomplete leftover runs (ended_at NULL) must not overwrite or
+        # double-count a completed pass on the same cam and window.
+        if not run["ended_at"]:
+            continue
         cam_slug = cam_id_to_slug.get(int(run["cam_id"]))
         if not cam_slug:
             continue
@@ -342,15 +346,39 @@ def main() -> None:
             # Prefer park cams first, then nearer.
             attached.sort(key=lambda c: (0 if c["role"] == "park_live" else 1, c["distanceM"] or 9e9))
             out_cams[slug] = attached
-            # A park's own live cam: its latest count and its history belong to the park.
+            # A park's own live cams: do not add unique IDs across cameras
+            # (the same dog can appear on more than one). Pick one snapshot
+            # for the list — latest capture, then most dogs, then most kids —
+            # and keep each cam's hour counts on the snapshot for the detail page.
+            candidates = []
             for c in park_cams:
                 snap = snapshots_by_cam.get(c["slug"])
-                if snap and (slug not in out_snaps or snap["capturedAt"] > out_snaps[slug]["capturedAt"]):
-                    out_snaps[slug] = snap
-                for b, v in (history_by_cam.get(c["slug"]) or {}).items():
-                    hb = out_history.setdefault(slug, {}).setdefault(b, {"dogs": 0, "kids": 0, "n": 0})
-                    for k in ("dogs", "kids", "n"):
-                        hb[k] += v[k]
+                if snap:
+                    candidates.append((c, snap))
+            if candidates:
+                def snap_key(item):
+                    _c, s = item
+                    return (s["capturedAt"], s["uniqueDogs"], s["uniqueKids"], s["frames"])
+                best_c, best_s = max(candidates, key=snap_key)
+                out_snaps[slug] = {
+                    **best_s,
+                    "sourceCam": best_c["slug"],
+                    "sourceCamName": best_c["name"],
+                    "camCounts": [
+                        {
+                            "slug": c["slug"],
+                            "name": c["name"],
+                            "uniqueDogs": s["uniqueDogs"],
+                            "uniqueKids": s["uniqueKids"],
+                            "dogsNow": s["dogsNow"],
+                            "kidsNow": s["kidsNow"],
+                        }
+                        for c, s in candidates
+                    ],
+                }
+                # History from the chosen cam only, so "usually" is not a sum.
+                if best_c["slug"] in history_by_cam:
+                    out_history[slug] = history_by_cam[best_c["slug"]]
 
     # Test / counted public cams, so ranking and share cards can be verified
     # with real snapshots (they are not dog parks).

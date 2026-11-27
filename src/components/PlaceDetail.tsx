@@ -6,7 +6,7 @@ import { computeDisplay } from "@/lib/display";
 import { fetchReports, reportsEnabled, type PlaceReports } from "@/lib/reports";
 import { ReportControl } from "./ReportControl";
 import { formatMeters } from "@/lib/geo";
-import { placeSubtitle } from "@/lib/format";
+import { noun, placeSubtitle } from "@/lib/format";
 import { fetchPlace } from "@/lib/place-client";
 import { DEFAULT_PROFILE_ID, PROFILE_STORAGE_KEY } from "@/lib/profiles";
 import type { PlaceDetail as PlaceDetailType } from "@/lib/types";
@@ -122,7 +122,10 @@ export function PlaceDetail({
 
   let freshness: string;
   if (display.mode === "now") {
-    freshness = `${display.source === "cam" ? "Counted by cam" : "Reported by a visitor"} · ${display.age}`;
+    const camLabel = place.sourceCamName
+      ? (place.sourceCamName.split(",").pop() || place.sourceCamName).replace(/\s*Cam$/i, "").trim()
+      : null;
+    freshness = `${display.source === "cam" ? (camLabel ? `Counted by ${camLabel} cam` : "Counted by cam") : "Reported by a visitor"} · ${display.age}`;
   } else if (display.mode === "usually") {
     freshness = `Usually at this hour on this weekday · from ${display.samples} past ${display.samples === 1 ? "count" : "counts"}`;
   } else if (place.signal === "park_cam") freshness = "No count yet";
@@ -188,6 +191,18 @@ export function PlaceDetail({
         </div>
       </div>
       <div className="meta" data-testid="freshness">{freshness}</div>
+      {place.camCounts && place.camCounts.length > 1 ? (
+        <div className="meta" style={{ marginTop: 8 }}>
+          {place.camCounts.map((c) => {
+            const label = (c.name.split(",").pop() || c.name).replace(/\s*Cam$/i, "").trim();
+            return (
+              <div key={c.slug}>
+                {label}: {noun(c.uniqueDogs, "dog", "dogs")}, {noun(c.uniqueKids, "kid", "kids")} in the past hour
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
 
       {reportsEnabled ? <ReportControl placeId={place.slug} onSent={addOwnReport} /> : null}
 

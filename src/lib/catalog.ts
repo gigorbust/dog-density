@@ -212,6 +212,8 @@ function toDetail(
     cams,
     confidenceNote: snapshot?.confidenceNote ?? null,
     trend: snapshot?.trend ?? [],
+    camCounts: snapshot?.camCounts ?? [],
+    sourceCamName: snapshot?.sourceCamName,
     shareText: share.text,
     shareTitle: share.title,
   };

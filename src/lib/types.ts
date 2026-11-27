@@ -17,6 +17,15 @@ export type Cam = {
 
 export type TrendPoint = { t: string; dogs: number; kids: number };
 
+export type CamCount = {
+  slug: string;
+  name: string;
+  uniqueDogs: number;
+  uniqueKids: number;
+  dogsNow: number;
+  kidsNow: number;
+};
+
 export type Snapshot = {
   uniqueDogs: number;
   uniqueKids: number;
@@ -28,6 +37,9 @@ export type Snapshot = {
   confidence: "high" | "medium" | "low" | "none";
   confidenceNote: string;
   trend: TrendPoint[];
+  sourceCam?: string;
+  sourceCamName?: string;
+  camCounts?: CamCount[];
 };
 
 export type Place = {
@@ -89,6 +101,8 @@ export type PlaceDetail = PlaceView & {
   cams: Cam[];
   confidenceNote: string | null;
   trend: TrendPoint[];
+  camCounts?: CamCount[];
+  sourceCamName?: string;
   shareText: string;
   shareTitle: string;
 };
