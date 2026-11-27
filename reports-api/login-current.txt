@@ -1,0 +1,1 @@
+CODE hTChEP3c  URL https://dash.cloudflare.com/oauth2/device/verify?user_code=hTChEP3c  issued 08:32:36 CST valid 5 min

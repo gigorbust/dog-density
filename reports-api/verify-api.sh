@@ -4,7 +4,7 @@ set -euo pipefail
 API=${1:?api url}
 SLUG=${2:-johnny_steele_dog_park_houston_tx_way341274250}
 DEV="verify-$(date +%s)-$RANDOM-abcdef"
-O="Origin: https://gigorbust.github.io"
+O="Origin: https://www.kgauto.repair"
 echo "POST:"; R=$(curl -sf -XPOST "$API/reports" -H "$O" -H 'Content-Type: application/json' \
   -d "{\"place_id\":\"$SLUG\",\"dogs\":3,\"kids\":1,\"device_id\":\"$DEV\"}"); echo "$R"
 RID=$(echo "$R" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
