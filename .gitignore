@@ -10,3 +10,6 @@ build
 data/catalog.json
 screens
 .wrangler
+reports-api/*.log
+reports-api/login-current.txt
+reports-api/deployed-url.txt
